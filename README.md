@@ -221,6 +221,17 @@ compressed = model.compress(sequence, quality=8)
 reconstruction = model.decompress(compressed)
 ```
 
+### Throughput
+
+Encode / decode time per frame (12 × 256 × 256) with true bitstreams, batch size 16,
+measured on 100 SSL4EO-S12 v1.1 validation sequences (4 frames each) after 20 warm-up sequences.
+
+| Model | NVIDIA H100 | Apple M5 Max (MPS) | Intel Xeon 8468 (CPU, 32 cores) |
+|---|---|---|---|
+| TEC-FP (λ=10) | 2.3 / 3.3 ms | 2.4 / 4.9 ms | 17 / 20 ms |
+| TEC-ELIC (λ=10) | 92 / 48 ms | 74 / 42 ms | 139 / 100 ms |
+| TEC-TT (λ=20) | 474 / 481 ms | 357 / 363 ms | 1413 / 1314 ms |
+
 ---
 
 ## Examples & Notebooks
