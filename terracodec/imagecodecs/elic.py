@@ -78,7 +78,7 @@ class ELIC(CompressAIElic):
     def compress(self, x):
         y = self.g_a(x)
         outputs = self.latent_codec.compress(y)
-        outputs["bits"] = sum(len(s[0]) * 8 for s in outputs["strings"])
+        outputs["bits"] = sum(len(b) * 8 for s in outputs["strings"] for b in s)
 
         return outputs
 

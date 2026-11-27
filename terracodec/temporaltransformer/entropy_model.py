@@ -1328,9 +1328,7 @@ class TerraCodecTTEntropyModel(nn.Module):
         nH, nW = fake.num_patches
 
         # Running buffer of already-decompressed tokens (AR state)
-        decompressed = torch.full_like(
-            fake.tensor, fill_value=0.0
-        )  # [B', seq_len_dec, C]
+        decompressed = torch.zeros_like(encoded_means)  # [B', seq_len_dec, C]
 
         z_joint: Optional[torch.Tensor] = None
         dec_output = torch.empty(
@@ -1418,9 +1416,7 @@ class TerraCodecTTEntropyModel(nn.Module):
         assert 0 <= k <= seq_len_dec, f"k must be in 0..{seq_len_dec}"
         assert len(strings) == k, f"Expected {k} strings, got {len(strings)}"
 
-        decompressed = torch.full_like(
-            fake.tensor, 10.0
-        )  # [B', seq_len_dec, C]
+        decompressed = torch.full_like(encoded_means, 10.0)  # [B', seq_len_dec, C]
         z_joint: Optional[Tensor] = None
         dec_output = torch.empty(Bp, seq_len_dec, self.d_model, device=_device)
 

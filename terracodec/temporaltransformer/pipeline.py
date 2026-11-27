@@ -1139,9 +1139,7 @@ class TerraCodecTTPipeline(nn.Module):
         if not self.is_compression_ready():
             self.enable_compression(force_update=True)
 
-        assert eo_sequence.dim() == 5 and eo_sequence.shape[0] == 1, (
-            "Expected shape [1, T, C, H, W] with batch 1"
-        )
+        assert eo_sequence.dim() == 5, "Expected shape [B, T, C, H, W]"
 
         frames_shape = eo_sequence.shape  # [1, T, C, H, W]
         x = self._pad(eo_sequence, frames_shape[-2:])
@@ -1234,9 +1232,6 @@ class TerraCodecTTPipeline(nn.Module):
         T_payload = len(strings)
         if "shape" in payload:
             shape_list = payload["shape"]
-            assert shape_list[0] == 1, (
-                "Batch size > 1 not supported by compress()/decompress() API"
-            )
             assert shape_list[1] == T_payload, (
                 "Mismatch between strings length and payload T"
             )
@@ -1256,6 +1251,7 @@ class TerraCodecTTPipeline(nn.Module):
         C_emb = self._cached_latent_channels
 
         T = len(strings)
+        B = payload["shape"][0] if "shape" in payload else 1
 
         # Build tensors per frame by true arithmetic decoding
         synthesis_inputs: List[Tensor] = []
@@ -1267,7 +1263,7 @@ class TerraCodecTTPipeline(nn.Module):
             # Previous latent context
             if is_iframe:
                 fake_prev_latent = torch.zeros(
-                    (1, C_emb, H_emb, W_emb),
+                    (B, C_emb, H_emb, W_emb),
                     device=next(self.parameters()).device,
                 )
                 fake_prev_latent = self._temporal_pad_token_maker(
@@ -1293,7 +1289,7 @@ class TerraCodecTTPipeline(nn.Module):
                 self.entropy_model.window_size_dec,
             )
             nH, nW = fake.num_patches
-            Bp = nH * nW
+            Bp = B * nH * nW
             seq_len_dec = self.get_dec_len()
             encoded_means = torch.zeros(
                 (Bp, seq_len_dec, C_emb), device=encoded.device
@@ -1340,7 +1336,7 @@ class TerraCodecTTPipeline(nn.Module):
         # Stack and run synthesis transform
         synthesis_stack = torch.stack(synthesis_inputs, dim=1)
         reconstructions = self.transform.decode(
-            synthesis_stack, torch.Size([1, T, in_C, H, W])
+            synthesis_stack, torch.Size([B, T, in_C, H, W])
         )
         return reconstructions
 
@@ -1372,9 +1368,7 @@ class TerraCodecTTPipeline(nn.Module):
         if not self.is_compression_ready():
             self.enable_compression(force_update=True)
 
-        assert eo_sequence.dim() == 5 and eo_sequence.shape[0] == 1, (
-            "Expected shape [1, T, C, H, W] with batch 1"
-        )
+        assert eo_sequence.dim() == 5, "Expected shape [B, T, C, H, W]"
 
         frames_shape = eo_sequence.shape
         x = self._pad(eo_sequence, frames_shape[-2:])
@@ -1458,6 +1452,7 @@ class TerraCodecTTPipeline(nn.Module):
             )
 
         return {
+            "shape": list(frames_shape),
             "strings": all_strings,
             "quality": q_list,
             "bits": bits_per_frame,
@@ -1503,6 +1498,7 @@ class TerraCodecTTPipeline(nn.Module):
         ), "Payload must include 'quality' list matching #frames"
 
         T = len(all_strings_raw)
+        B = payload["shape"][0] if "shape" in payload else 1
 
         # Build tensors per frame by masked arithmetic decoding
         synthesis_inputs: List[Tensor] = []
@@ -1515,7 +1511,7 @@ class TerraCodecTTPipeline(nn.Module):
             # Previous latent context
             if is_iframe:
                 fake_prev_latent = torch.zeros(
-                    (1, C_emb, H_emb, W_emb),
+                    (B, C_emb, H_emb, W_emb),
                     device=next(self.parameters()).device,
                 )
                 fake_prev_latent = self._temporal_pad_token_maker(
@@ -1541,7 +1537,7 @@ class TerraCodecTTPipeline(nn.Module):
                 self.entropy_model.window_size_dec,
             )
             nH, nW = fake.num_patches
-            Bp = nH * nW
+            Bp = B * nH * nW
             seq_len_dec = self.get_dec_len()
             encoded_means = torch.full(
                 (Bp, seq_len_dec, C_emb), 100.0, device=encoded.device
@@ -1588,6 +1584,6 @@ class TerraCodecTTPipeline(nn.Module):
 
         synthesis_stack = torch.stack(synthesis_inputs, dim=1)
         reconstructions = self.transform.decode(
-            synthesis_stack, torch.Size([1, T, in_C, H, W])
+            synthesis_stack, torch.Size([B, T, in_C, H, W])
         )
         return reconstructions

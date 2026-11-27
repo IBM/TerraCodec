@@ -285,6 +285,40 @@ class ContinuousIndexedGaussianConditional(EntropyModel):
         self._offset: Tensor = cdf_offset  # -pmf_center
         self._cdf_length = pmf_length + 2
 
+    def _used_tables(self, indexes: Tensor) -> Tuple[list, list, list, list]:
+        """
+        Restrict the CDF tables to the rows referenced by `indexes`. The coder copies the full
+        table (num_means * num_scales CDFs) from Python on every call, which dominates runtime.
+        Remapping indexes to the used subset gives a bit-identical bitstream.
+        """
+        used, idx = torch.unique(indexes.reshape(-1), return_inverse=True)
+        return (
+            idx.int().tolist(),
+            self._quantized_cdf[used].tolist(),
+            self._cdf_length.reshape(-1)[used].int().tolist(),
+            self._offset.reshape(-1)[used].int().tolist(),
+        )
+
+    def compress(self, inputs: Tensor, indexes: Tensor) -> List[bytes]:
+        symbols = torch.round(inputs).int()
+        return [
+            self.entropy_coder.encode_with_indexes(
+                symbols[i].reshape(-1).tolist(), *self._used_tables(indexes[i])
+            )
+            for i in range(symbols.size(0))
+        ]
+
+    def decompress(self, strings: List[bytes], indexes: Tensor) -> Tensor:
+        outputs = torch.empty(indexes.size(), device=indexes.device)
+        for i, s in enumerate(strings):
+            values = self.entropy_coder.decode_with_indexes(
+                s, *self._used_tables(indexes[i])
+            )
+            outputs[i] = torch.tensor(values, device=outputs.device).reshape(
+                outputs[i].size()
+            )
+        return outputs
+
     def _likelihood(self, inputs: Tensor, indexes: Tensor) -> Tensor:
         """
         Compute the likelihood of the convolved (Normal + Uniform noise)

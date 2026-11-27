@@ -182,23 +182,24 @@ class TemporalTransformer(nn.Module):
         and variable-rate compression will be used.
 
         Args:
-            input: Tensor with shape (T, C, H, W) or (1, T, C, H, W).
+            input: Tensor with shape (T, C, H, W) or (B, T, C, H, W).
             quality: int or list[int] (per-frame k), each in [0..seq_len_dec].
             forecast_mode: "deterministic" or "stochastic" for dropped tokens.
 
         Returns:
             A payload dict that can be fed to `decompress` to reconstruct.
+            A batch is coded jointly (one bitstring per token for all samples), so
+            decode it as the same batch; samples cannot be decoded individually.
         """
         assert self.model is not None
 
-        # Normalize shape to [1, T, C, H, W]
+        # Normalize shape to [B, T, C, H, W]
         if input.dim() == 4:
             input = input.unsqueeze(0)
         elif input.dim() == 3:
             input = input.unsqueeze(0).unsqueeze(0)
 
         B, T, C, H, W = input.shape
-        assert B == 1, "Batch size > 1 not supported"
         assert (H, W) == self.img_dims, (
             f"Input H, W {(H, W)} does not match expected {self.img_dims}"
         )
@@ -223,7 +224,7 @@ class TemporalTransformer(nn.Module):
     def decompress(self, payload: Dict[str, Any]) -> torch.Tensor:
         """
         Decompress a payload previously returned by `compress`.
-        Returns [1, T, C, H, W].
+        Returns [B, T, C, H, W]. A batch is decoded as a whole (see `compress`).
         """
         assert self.model is not None
 

@@ -65,7 +65,7 @@ class FactorizedPrior(CompressAIFactorizedPrior):
     def compress(self, x):
         y = self.g_a(x)
         y_strings = self.entropy_bottleneck.compress(y)
-        bits = sum(len(s[0]) * 8 for s in [y_strings])
+        bits = sum(len(b) * 8 for b in y_strings)
 
         return {"strings": [y_strings], "bits": bits, "shape": y.size()[-2:]}
 
